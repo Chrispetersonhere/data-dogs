@@ -493,7 +493,7 @@ function sampleUsGaapFacts() {
   };
 }
 
-test('collectMetricValues picks the first present concept in the fallback list', () => {
+test('collectMetricValues falls through missing concepts to the next candidate', () => {
   const usGaap = sampleUsGaapFacts();
   const values = collectMetricValues(usGaap, {
     label: 'Revenue',
@@ -532,6 +532,57 @@ test('collectMetricValues ignores non-annual forms and non-FY periods', () => {
     units: ['USD'],
   });
   assert.deepEqual(values, { 2023: 100 });
+});
+
+test('collectMetricValues merges values across all candidate concepts', () => {
+  // Apple-shape regression: a single issuer reports old years under one tag
+  // and new years under another. The reader must merge both rather than
+  // returning whichever concept happens to be listed first.
+  const usGaap = {
+    Revenues: {
+      units: {
+        USD: [
+          { end: '2017-09-30', fy: 2017, fp: 'FY', form: '10-K', filed: '2017-11-01', val: 229 },
+          { end: '2018-09-29', fy: 2018, fp: 'FY', form: '10-K', filed: '2018-11-05', val: 266 },
+        ],
+      },
+    },
+    RevenueFromContractWithCustomerExcludingAssessedTax: {
+      units: {
+        USD: [
+          { end: '2024-09-28', fy: 2024, fp: 'FY', form: '10-K', filed: '2024-11-01', val: 391 },
+          { end: '2025-09-27', fy: 2025, fp: 'FY', form: '10-K', filed: '2025-10-31', val: 416 },
+        ],
+      },
+    },
+  };
+  const values = collectMetricValues(usGaap, {
+    label: 'Revenue',
+    concepts: ['Revenues', 'RevenueFromContractWithCustomerExcludingAssessedTax'],
+    units: ['USD'],
+  });
+  assert.deepEqual(values, { 2017: 229, 2018: 266, 2024: 391, 2025: 416 });
+});
+
+test('collectMetricValues prefers the most-recently-filed point per year (restatement-aware)', () => {
+  // Same fiscal year reported in two filings — the later filing's value is
+  // typically a restatement and should win over the original.
+  const usGaap = {
+    Revenues: {
+      units: {
+        USD: [
+          { end: '2023-12-31', fy: 2023, fp: 'FY', form: '10-K', filed: '2024-02-01', val: 100 },
+          { end: '2023-12-31', fy: 2023, fp: 'FY', form: '10-K/A', filed: '2024-08-01', val: 105 },
+        ],
+      },
+    },
+  };
+  const values = collectMetricValues(usGaap, {
+    label: 'Revenue',
+    concepts: ['Revenues'],
+    units: ['USD'],
+  });
+  assert.equal(values[2023], 105);
 });
 
 test('selectYears returns descending most-recent years, capped at the requested max', () => {
