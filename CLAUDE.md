@@ -73,6 +73,19 @@ Local infra (optional): `docker compose -f infra/docker/docker-compose.yml up -d
 
 Order: install → `pnpm lint` → `pnpm typecheck` → `pnpm --filter web test` → Python service tests. Python steps are conditional on each `services/<name>/tests` directory existing and always invoke `python -m pytest` with `PYTHONPATH=services/<name>`. `services/market-data/tests` is referenced by CI but intentionally absent from this snapshot — don't be surprised by the skip log.
 
+## Filing diffs and summarization
+
+[`SUMMARIZE_FILINGS.md`](./SUMMARIZE_FILINGS.md) is the runbook for the daily
+filing-diff workflow. When the user asks Claude Code to "run the daily filing
+summarization workflow" or otherwise summarize filings, follow that runbook.
+
+Architecture rule: **no production code path calls an LLM.** The website is
+read-only against `diff_summaries`; the daily pipeline (`pnpm filings:daily`)
+runs `discover → fetch → parse → diff` with no model calls. Summaries are
+written by an interactive Claude Code session via
+`pnpm filings:write-summary`. Do not introduce `@anthropic-ai/sdk` or any LLM
+client into this repo's runtime dependencies, env files, or test fixtures.
+
 ## Gotchas
 
 - `pnpm install` without a completed run leaves `turbo`, `next`, and `tsx` missing from PATH; "command not recognized" errors mean install did not finish, not that the scripts are wrong. Re-run install before debugging lint/typecheck/build/test.

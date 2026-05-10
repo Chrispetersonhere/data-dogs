@@ -13,14 +13,27 @@
     "build": "turbo run build --continue",
     "format": "prettier --check .",
     "verify:workspace": "node -e \"const fs=require('fs');['package.json','pnpm-workspace.yaml','turbo.json','tsconfig.base.json'].forEach(f=>{if(!fs.existsSync(f)){throw new Error('missing '+f)}});const p=require('./package.json');['lint','typecheck','test','build','format'].forEach(s=>{if(!p.scripts[s]){throw new Error('missing script '+s)}});console.log('workspace baseline verified')\"",
-    "verify:git-cli": "node -e \"const cp=require('child_process');try{cp.execSync(process.platform==='win32'?'where git':'command -v git',{stdio:'pipe'});console.log('git cli available')}catch(e){console.log('git cli NOT available in PATH')}\""
+    "verify:git-cli": "node -e \"const cp=require('child_process');try{cp.execSync(process.platform==='win32'?'where git':'command -v git',{stdio:'pipe'});console.log('git cli available')}catch(e){console.log('git cli NOT available in PATH')}\"",
+    "filings:discover": "tsx scripts/filings/discover.ts",
+    "filings:fetch": "tsx scripts/filings/fetch.ts",
+    "filings:parse": "tsx scripts/filings/parse.ts",
+    "filings:diff": "tsx scripts/filings/diff.ts",
+    "filings:daily": "tsx scripts/filings/daily.ts",
+    "filings:pending-summaries": "tsx scripts/filings/pending-summaries.ts",
+    "filings:write-summary": "tsx scripts/filings/write-summary.ts"
   },
   "devDependencies": {
+    "@types/diff": "^7.0.2",
+    "@types/pg": "^8.11.10",
     "@typescript-eslint/eslint-plugin": "^8.46.1",
     "@typescript-eslint/parser": "^8.46.1",
+    "cheerio": "^1.0.0",
+    "diff": "^7.0.0",
     "eslint": "^8.57.1",
     "eslint-config-next": "15.3.1",
+    "pg": "^8.13.1",
     "prettier": "^3.6.2",
+    "tsx": "^4.20.6",
     "turbo": "^2.5.8",
     "typescript": "^5.9.3"
   }

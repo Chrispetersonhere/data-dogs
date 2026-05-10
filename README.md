@@ -87,7 +87,64 @@ python -m pip install -r services/ingest-sec/requirements.txt
 PYTHONPATH=services/ingest-sec python -m pytest services/ingest-sec/tests -q
 ```
 
+## Daily filing-diff workflow
+
+Section-level diffing of 10-K / 10-Q filings runs as four idempotent CLI
+phases. The website is read-only against the resulting Postgres tables.
+**No production code path calls an LLM** — summarization is performed by
+an interactive Claude Code session you launch yourself (see
+[`SUMMARIZE_FILINGS.md`](./SUMMARIZE_FILINGS.md)).
+
+### Required env vars
+
+```bash
+export DATABASE_URL="postgres://user:pass@localhost:5432/datadogs"
+export SEC_USER_AGENT="Data Dogs Filing Diff <you@example.com>"  # SEC requires a real contact
+export FILING_DIFFS_ENABLED=true                                 # turns the website routes on
+```
+
+### One-shot daily ingestion
+
+```bash
+pnpm filings:daily
+```
+
+Equivalent to `discover → fetch → parse → diff` run in sequence. Each
+phase is also exposed as its own script (`pnpm filings:discover`,
+`pnpm filings:fetch`, `pnpm filings:parse`, `pnpm filings:diff`) so
+partial failures are recoverable by rerunning the failed phase only.
+
+### Morning summarization (manual, no API key)
+
+After ingestion, summaries are written from an interactive terminal:
+
+```bash
+pnpm filings:pending-summaries          # list diffs without summaries
+pnpm filings:write-summary -- --diff-id=<id>   # accepts JSON via flags or stdin
+```
+
+Recommended workflow: launch Claude Code in this repo and ask it to "run
+the daily filing summarization workflow per `SUMMARIZE_FILINGS.md`."
+
+### Adding tickers
+
+Edit `packages/db/seeds/tracked_companies.sql`, re-run the seed (or `INSERT
+… ON CONFLICT DO NOTHING` directly), and run `pnpm filings:daily`. CIKs
+and company names are resolved automatically from SEC's authoritative
+`company_tickers.json`.
+
+### Routes (gated on `FILING_DIFFS_ENABLED=true`)
+
+- `GET /filings/by-ticker/[ticker]` — recent 10-K/10-Q list for a ticker.
+- `GET /filings/by-ticker/[ticker]/diff/[accession]` — section-by-section diff view.
+- `GET /filings/recent-diffs?severity=&limit=&cursor=` — cross-issuer feed.
+
+API surface mirrors these under `/api/v1/filings/...`. All endpoints are
+read-only and 404 when the feature flag is off.
+
 ## Documentation
 - `docs/operations/local-dev.md` — local dev + infrastructure notes.
 - `docs/operations/sec-client.md` — SEC client behavior and troubleshooting.
 - `docs/roadmap/90-day-roadmap.md` — phased plan.
+- [`SUMMARIZE_FILINGS.md`](./SUMMARIZE_FILINGS.md) — daily filing-diff
+  summarization runbook.

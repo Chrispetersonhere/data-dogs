@@ -13,11 +13,13 @@
   "dependencies": {
     "@data-dogs/ui": "workspace:*",
     "next": "16.2.4",
+    "pg": "^8.13.1",
     "react": "19.1.0",
     "react-dom": "19.1.0"
   },
   "devDependencies": {
     "@types/node": "^24.6.0",
+    "@types/pg": "^8.11.10",
     "@types/react": "^19.1.2",
     "@types/react-dom": "^19.1.2",
     "tsx": "^4.20.6",
