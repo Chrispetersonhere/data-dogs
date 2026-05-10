@@ -103,6 +103,28 @@ function toPrimaryDocUrl(cik: string, accession: string, primaryDocument: string
   return `https://www.sec.gov/Archives/edgar/data/${Number.parseInt(cik, 10)}/${accessionForPath(accession)}/${safeDoc}`;
 }
 
+/**
+ * Resolve the raw-XML URL for a Section 16 filing's primary document.
+ *
+ * The SEC submissions feed reports `primaryDocument` for Form 3/4/5 as a
+ * stylesheet-wrapped path like `xslF345X06/form4.xml`. Fetching that URL
+ * returns server-side-rendered HTML, not raw XML — our parser sees no
+ * `<reportingOwner>` and returns no transactions. The actual raw XML lives
+ * at the parent directory under the same filename (e.g. `form4.xml`). For
+ * primary documents without a directory prefix we fall through to the
+ * normal URL.
+ */
+export function toRawInsiderXmlUrl(
+  cik: string,
+  accession: string,
+  primaryDocument: string,
+): string {
+  const safeDoc = primaryDocument || 'index.htm';
+  const lastSlash = safeDoc.lastIndexOf('/');
+  const rawDoc = lastSlash >= 0 ? safeDoc.slice(lastSlash + 1) : safeDoc;
+  return `https://www.sec.gov/Archives/edgar/data/${Number.parseInt(cik, 10)}/${accessionForPath(accession)}/${rawDoc}`;
+}
+
 function toFilingDirectoryUrl(cik: string, accession: string): string {
   return `https://www.sec.gov/Archives/edgar/data/${Number.parseInt(cik, 10)}/${accessionForPath(accession)}/`;
 }
@@ -414,7 +436,11 @@ export async function getCompanyInsiders(
       continue;
     }
 
-    const filingResponse = await fetch(filing.primaryDocUrl, {
+    // Use the raw-XML URL for parsing (strips the xslF345X06/-style stylesheet
+    // prefix when present); keep `filing.primaryDocUrl` unchanged on the row
+    // so the user-facing link still resolves to the human-readable view.
+    const rawXmlUrl = toRawInsiderXmlUrl(cik, filing.accession, filing.primaryDocument);
+    const filingResponse = await fetch(rawXmlUrl, {
       method: 'GET',
       headers: {
         'User-Agent': secUserAgent(),

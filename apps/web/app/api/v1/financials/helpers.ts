@@ -143,10 +143,29 @@ function preferMoreRecent(a: FactPoint, b: FactPoint): FactPoint {
   return (a.end ?? '') >= (b.end ?? '') ? a : b;
 }
 
+/**
+ * Collect annual fact values for a metric, merging across all candidate
+ * XBRL concepts and units rather than stopping at the first non-empty
+ * concept.
+ *
+ * Why merge: GAAP concept tags evolve over time. Apple, for instance,
+ * reports older revenue under `Revenues` (data through FY2018) and newer
+ * revenue under `RevenueFromContractWithCustomerExcludingAssessedTax`
+ * (FY2018 onward). The previous "first match wins" strategy returned only
+ * the older tag's data, leaving recent fiscal years blank in the public
+ * response. Merging gives a continuous timeline.
+ *
+ * Per-year tie-break: when multiple candidate concepts have a value for
+ * the same fiscal year, we prefer the most-recently-filed point (latest
+ * `filed`, then latest `end`). This naturally favors restated values from
+ * a newer filing over the original.
+ */
 export function collectMetricValues(
   usGaap: Record<string, { units?: ConceptUnits }>,
   metric: MetricSpec,
 ): Record<number, number> {
+  const byYear = new Map<number, FactPoint>();
+
   for (const concept of metric.concepts) {
     const conceptNode = usGaap[concept];
     if (!conceptNode?.units) {
@@ -154,35 +173,27 @@ export function collectMetricValues(
     }
     for (const unit of metric.units) {
       const points = conceptNode.units[unit] ?? [];
-      const annual = points.filter((point) => {
+      for (const point of points) {
         const year = parseAnnualYear(point);
-        return (
-          year !== null
-          && typeof point.val === 'number'
-          && ANNUAL_FORMS.has(point.form ?? '')
-          && (point.fp === 'FY' || !point.fp)
-        );
-      });
-      if (annual.length === 0) {
-        continue;
-      }
-      const byYear = new Map<number, FactPoint>();
-      for (const point of annual) {
-        const year = parseAnnualYear(point);
-        if (year === null) {
+        if (
+          year === null
+          || typeof point.val !== 'number'
+          || !ANNUAL_FORMS.has(point.form ?? '')
+          || !(point.fp === 'FY' || !point.fp)
+        ) {
           continue;
         }
         const existing = byYear.get(year);
         byYear.set(year, existing ? preferMoreRecent(existing, point) : point);
       }
-      const valuesByYear: Record<number, number> = {};
-      for (const [year, point] of byYear.entries()) {
-        valuesByYear[year] = point.val as number;
-      }
-      return valuesByYear;
     }
   }
-  return {};
+
+  const valuesByYear: Record<number, number> = {};
+  for (const [year, point] of byYear.entries()) {
+    valuesByYear[year] = point.val as number;
+  }
+  return valuesByYear;
 }
 
 export function selectYears(

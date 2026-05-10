@@ -38,6 +38,7 @@ import type {
   CompanyInsidersData,
   InsiderActivityRow as InternalInsiderActivityRow,
 } from '../lib/api/insiders';
+import { toRawInsiderXmlUrl } from '../lib/api/insiders';
 
 // ---------------------------------------------------------------------------
 // /api/v1/compensation — normalizeCompensationQuery
@@ -496,4 +497,46 @@ test('buildScreenerResponse never exposes internal raw-storage fields', () => {
   ]) {
     assert.ok(!json.includes(forbidden), `Internal field leaked: ${forbidden}`);
   }
+});
+
+// ---------------------------------------------------------------------------
+// lib/api/insiders — toRawInsiderXmlUrl
+// ---------------------------------------------------------------------------
+
+test('toRawInsiderXmlUrl strips the xslF345X06/ stylesheet prefix', () => {
+  // Section 16 filings come back from SEC submissions with primaryDocument
+  // pointing at a stylesheet-rendered HTML view (xslF345X06/form4.xml). The
+  // raw XML our parser needs lives at the parent path.
+  const url = toRawInsiderXmlUrl('0000320193', '0001140361-26-020298', 'xslF345X06/form4.xml');
+  assert.equal(
+    url,
+    'https://www.sec.gov/Archives/edgar/data/320193/000114036126020298/form4.xml',
+  );
+});
+
+test('toRawInsiderXmlUrl strips other Section 16 stylesheet prefixes', () => {
+  for (const prefix of ['xslF345X02', 'xslF345X03', 'xslF345X04', 'xslF345X05']) {
+    const url = toRawInsiderXmlUrl('0000320193', '0001140361-26-020298', `${prefix}/form4.xml`);
+    assert.ok(
+      url.endsWith('/000114036126020298/form4.xml'),
+      `expected raw form4.xml URL for prefix ${prefix}, got ${url}`,
+    );
+    assert.ok(!url.includes(prefix), `URL should not retain ${prefix}: ${url}`);
+  }
+});
+
+test('toRawInsiderXmlUrl passes through primary docs without a directory prefix', () => {
+  const url = toRawInsiderXmlUrl('0000320193', '0001140361-26-020298', 'wf-form4_1234567.xml');
+  assert.equal(
+    url,
+    'https://www.sec.gov/Archives/edgar/data/320193/000114036126020298/wf-form4_1234567.xml',
+  );
+});
+
+test('toRawInsiderXmlUrl falls back to index.htm when primaryDocument is empty', () => {
+  const url = toRawInsiderXmlUrl('0000320193', '0001140361-26-020298', '');
+  assert.equal(
+    url,
+    'https://www.sec.gov/Archives/edgar/data/320193/000114036126020298/index.htm',
+  );
 });
