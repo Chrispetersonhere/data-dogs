@@ -16,6 +16,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { path: '/contact', changeFrequency: 'monthly', priority: 0.7 },
     { path: '/status', changeFrequency: 'hourly', priority: 0.7 },
     { path: '/filings', changeFrequency: 'daily', priority: 0.8 },
+    { path: '/filings/recent-diffs', changeFrequency: 'daily', priority: 0.7 },
     { path: '/screener', changeFrequency: 'weekly', priority: 0.8 },
     { path: '/peers', changeFrequency: 'weekly', priority: 0.7 },
     { path: '/docs', changeFrequency: 'weekly', priority: 0.6 },

@@ -1,4 +1,4 @@
-export const DB_SCHEMA_VERSION = '001_initial';
+export const DB_SCHEMA_VERSION = '014_filing_diffs';
 
 export const CORE_TABLES = [
   'issuer',
@@ -9,7 +9,15 @@ export const CORE_TABLES = [
   'parser_run',
 ] as const;
 
+export const FILING_DIFF_TABLES = [
+  'filing_sections',
+  'filing_diffs',
+  'diff_summaries',
+  'tracked_companies',
+] as const;
+
 export type CoreTableName = (typeof CORE_TABLES)[number];
+export type FilingDiffTableName = (typeof FILING_DIFF_TABLES)[number];
 
 export const PROVENANCE_FIELDS = {
   sourceUrl: 'source_url',
